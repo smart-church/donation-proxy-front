@@ -6,6 +6,7 @@ import * as api from "../mock/api";
 import { useApp } from "../components/AppContext";
 import Modal from "../components/Modal";
 import AutoMailRule from "../components/AutoMailRule";
+import DonationPricing from "../components/DonationPricing";
 import EventApiTokens from "../components/EventApiTokens";
 import { formatDateInput } from "../lib/dateInput";
 
@@ -115,6 +116,14 @@ export default function EventSettings() {
     if (ev.auto_mail_rule && (!ev.auto_mail_rule.question_id || !Array.isArray(ev.auto_mail_rule.answers))) {
       validationErrors.auto_mail_rule = "Выберите вопрос или удалите незавершённое правило.";
     }
+    if (ev.donation_mode === "answer") {
+      const rule = ev.donation_rule;
+      const question = fields.find((field) => field.id === rule?.question_id);
+      const validAmount = (value) => value !== null && value !== undefined && String(value).trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1000000 && /^\d+(?:\.\d{1,2})?$/.test(String(value));
+      if (!question || !rule?.answers?.length || rule.answers.some((answer) => !validAmount(answer.amount)) || (question.allow_other && !validAmount(rule.other_amount))) {
+        validationErrors.donation_rule = "Выберите вопрос и укажите сумму для каждого ответа (0 — бесплатно).";
+      }
+    }
     const schedule = {};
     for (const key of scheduleKeys) {
       schedule[key] = dateInputs[key] === toLocalDateTime(ev[key])
@@ -143,6 +152,8 @@ export default function EventSettings() {
       const fieldErrors = err.field_errors || {};
       setErrors({
         donation_amount: fieldErrors.donation_amount,
+        donation_rule: fieldErrors.donation_rule,
+        donation_mode: fieldErrors.donation_mode,
         participant_data_delete_at: fieldErrors.participant_data_delete_at,
         registration_starts_at: fieldErrors.registration_starts_at,
         registration_ends_at: fieldErrors.registration_ends_at,
@@ -252,14 +263,6 @@ export default function EventSettings() {
       )}
 
       <div className="surface p-6 mb-6 space-y-5">
-        <div>
-          <label className="label" htmlFor="donation-amount">Сумма пожертвования, ₽</label>
-          <input id="donation-amount" data-testid="event-donation-amount" type="number" min="0" max="1000000" step="0.01"
-            className="input" value={ev.donation_amount ?? ""}
-            onChange={(e) => patch({ donation_amount: e.target.value })} placeholder="Не задана" />
-          <p className="text-xs mt-2" style={{ color: "var(--text-muted)" }}>При положительной сумме после отправки анкеты участник переходит к пожертвованию. Изменения применяются к новым платежам.</p>
-          {errors.donation_amount && <p role="alert" className="text-sm mt-2" style={{ color: "var(--danger)" }}>{errors.donation_amount}</p>}
-        </div>
         <div>
           <label className="label">Ссылка на анкету мероприятия</label>
           <a
@@ -378,6 +381,11 @@ export default function EventSettings() {
           )}
         </div>
       </div>
+
+      <section className="surface p-6 mb-6 space-y-5" aria-labelledby="donation-settings-title">
+        <h3 id="donation-settings-title" className="text-sm font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Пожертвования</h3>
+        <DonationPricing event={ev} fields={fields} disabled={saving} errors={errors} onChange={patch} />
+      </section>
 
       <AutoMailRule rule={ev.auto_mail_rule} fields={fields} templates={templates}
         disabled={saving || !ev.auto_mail_enabled} error={errors.auto_mail_rule}

@@ -124,6 +124,8 @@ const userToView = (u) => {
 const eventToView = (e) => ({ ...e, name: e.name ?? e.title, registration_open: e.is_active, auto_mail_enabled: e.use_auto_mail, success_template_id: e.success_form_template });
 const eventToApi = (e) => ({
   ...(e.donation_amount !== undefined ? { donation_amount: e.donation_amount === "" ? null : e.donation_amount } : {}),
+  ...(e.donation_mode !== undefined ? { donation_mode: e.donation_mode } : {}),
+  ...(e.donation_rule !== undefined ? { donation_rule: e.donation_rule } : {}),
   title: e.name,
   description: e.description,
   ...(e.agreement_text !== undefined ? { agreement_text: e.agreement_text } : {}),

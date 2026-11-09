@@ -2,9 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as api from '../mock/api';
 import Modal from './Modal';
 
-export default function ParticipantCreate({ eventId, formFields, onClose, onCreated }) {
+export default function ParticipantCreate({ eventId, formFields, event: eventSettings, onClose, onCreated }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [choice, setChoice] = useState('');
+  const [customValue, setCustomValue] = useState('');
+  const pricingQuestion = eventSettings?.donation_mode === 'answer' ? formFields.find((field) => field.id === eventSettings.donation_rule?.question_id) : null;
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
@@ -18,11 +21,12 @@ export default function ParticipantCreate({ eventId, formFields, onClose, onCrea
     const validation = {};
     if (!fullName.trim()) validation.full_name = 'Введите ФИО.';
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) validation.email = 'Введите корректный email.';
+    if (pricingQuestion && (!choice || (choice === '__other__' && !customValue.trim()))) validation.donation_answer = 'Выберите ответ на вопрос, определяющий сумму.';
     setErrors(validation); setError('');
     if (Object.keys(validation).length) return;
     pending.current = true; setSaving(true);
     try {
-      const participant = await api.createParticipant(eventId, { full_name: fullName.trim(), email: email.trim() }, formFields);
+      const participant = await api.createParticipant(eventId, { full_name: fullName.trim(), email: email.trim(), ...(pricingQuestion ? { donation_answer: choice === '__other__' ? { value: '', custom_value: customValue.trim() } : { value: choice } } : {}) }, formFields);
       if (alive.current) onCreated(participant);
     } catch (err) {
       if (alive.current) {
@@ -51,6 +55,15 @@ export default function ParticipantCreate({ eventId, formFields, onClose, onCrea
           aria-invalid={!!errors.email} onChange={(e) => setEmail(e.target.value)} />
         {errors.email && <span className="text-sm" role="alert">{errors.email}</span>}
       </label>
+      {pricingQuestion && <label className="label">{pricingQuestion.title}
+        <select aria-label="Ответ для суммы пожертвования" className="input" value={choice} disabled={saving} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">Выберите ответ</option>
+          {pricingQuestion.options.map((option) => <option key={option} value={option}>{option}</option>)}
+          {pricingQuestion.allow_other && <option value="__other__">Другое (свой вариант)</option>}
+        </select>
+        {choice === '__other__' && <input aria-label="Свой вариант ответа" className="input" value={customValue} disabled={saving} onChange={(e) => setCustomValue(e.target.value)} />}
+        {errors.donation_answer && <span role="alert">{errors.donation_answer}</span>}
+      </label>}
       <p className="text-sm">Остальные текстовые ответы можно заполнить в карточке участника. Автоматическое письмо при ручном добавлении не отправляется.</p>
       {error && <p role="alert" className="text-sm">{error}</p>}
     </form>

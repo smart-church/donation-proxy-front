@@ -42,6 +42,9 @@ const statusChip = (s) => {
 export default function ParticipantsList() {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const [event, setEvent] = useState(null);
+  const [registrationType, setRegistrationType] = useState("");
+  const [donationStatus, setDonationStatus] = useState("");
   const [form, setForm] = useState({ fields: [] });
   const [participants, setParticipants] = useState([]);
   const [selectedCols, setSelectedCols] = useState(() => ["email", "status"]);
@@ -57,12 +60,13 @@ export default function ParticipantsList() {
     setCreating(false);
     setLoading(true);
     (async () => {
-      const [f, p] = await Promise.all([api.getForm(eventId), api.listParticipants(eventId)]);
+      const [f, p, e] = await Promise.all([api.getForm(eventId), api.listParticipants(eventId), api.getEvent(eventId)]);
       if (!active) return;
+      setEvent(e);
       setForm(f);
       setParticipants(p);
-      setSelectedCols((current) => p.some((person) => person.donation)
-        ? [...new Set([...current, "donation"])] : current.filter((column) => column !== "donation"));
+      setSelectedCols((current) => [...new Set([...current, "donation_amount", "donation"])]);
+      setRegistrationType(""); setDonationStatus("");
       setCurrentPage(1);
       setLoading(false);
     })();
@@ -74,7 +78,11 @@ export default function ParticipantsList() {
       { id: "email", label: "Почта", value: (p) => p.email },
       { id: "status", label: "Статус анкеты", value: (p) => statusMap(p.status), raw: (p) => p.status },
     ];
-    if (participants.some((p) => p.donation)) base.push({ id: "donation", label: "Пожертвование", value: (p) => p.donation?.label || "" });
+    base.push(
+      { id: "registration_type", label: "Тип регистрации", value: (p) => registrationLabel(p) },
+      { id: "donation_amount", label: "Сумма пожертвования, ₽", value: (p) => amountFor(p) == null ? "—" : `${Number(amountFor(p)).toLocaleString("ru-RU")} ₽`, exportValue: (p) => amountFor(p) == null ? "" : Number(amountFor(p)) },
+      { id: "donation", label: "Пожертвование", value: (p) => p.donation?.label || "Условия не зафиксированы" }
+    );
     const extra = form.fields
       .filter((f) => f.type !== "full_name" && f.type !== "email" && f.type !== "filler" && f.type !== "agreement")
       .map((f) => ({ id: f.id, label: form.fields.filter((other) => other.title === f.title).length > 1 ? `${f.title} (#${f.id})` : f.title, value: (p) => renderAnswer(p.answers?.[f.id]) }));
@@ -86,11 +94,17 @@ export default function ParticipantsList() {
     const ok = participants.filter((p) => p.status === "accepted").length;
     const wait = participants.filter((p) => p.status === "pending").length;
     const fail = participants.filter((p) => p.status === "rejected").length;
-    return { total, ok, wait, fail };
+    const free = participants.filter((p) => typeFor(p) === "free").length;
+    const donation = participants.filter((p) => typeFor(p) === "donation").length;
+    const paid = participants.filter((p) => p.donation?.status === "paid").length;
+    const pendingDonation = participants.filter((p) => typeFor(p) === "donation" && p.donation?.status === "pending").length;
+    return { total, ok, wait, fail, free, donation, paid, pendingDonation };
   }, [participants]);
 
   const filteredRows = useMemo(() => {
     return participants.filter((p) => {
+      if (registrationType && typeFor(p) !== registrationType) return false;
+      if (donationStatus && p.donation?.status !== donationStatus) return false;
       return Object.entries(colFilters).every(([col, val]) => {
         if (!val) return true;
         const c = dynamicCols.find((x) => x.id === col);
@@ -99,7 +113,7 @@ export default function ParticipantsList() {
         return v.includes(String(val).toLowerCase());
       });
     });
-  }, [participants, colFilters, dynamicCols]);
+  }, [participants, colFilters, dynamicCols, registrationType, donationStatus]);
 
   const paginationInfo = useMemo(() => {
     const total = filteredRows.length;
@@ -164,7 +178,7 @@ export default function ParticipantsList() {
       headers.push(label);
     });
     const rows = participants.map((p, i) => [
-      i + 1, p.full_name, p.email, statusMap(p.status), ...extraColumns.map((column) => column.value(p)),
+      i + 1, p.full_name, p.email, statusMap(p.status), ...extraColumns.map((column) => (column.exportValue || column.value)(p)),
     ]);
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
     const wb = XLSX.utils.book_new();
@@ -255,6 +269,18 @@ export default function ParticipantsList() {
         <StatCard icon={XCircle} label="Отклонено" value={stats.fail} kind="fail" testid="stat-fail" />
       </div>
 
+      <div className="flex flex-wrap gap-4 mb-4 text-sm" data-testid="donation-statistics">
+        <span>Бесплатные: {stats.free}</span><span>С пожертвованием: {stats.donation}</span>
+        <span>Получено: {stats.paid}</span><span>Ожидается: {stats.pendingDonation}</span>
+      </div>
+      <div className="flex flex-wrap gap-3 mb-4">
+        <label className="label">Тип регистрации<select className="input" aria-label="Тип регистрации" value={registrationType} onChange={(e) => { setRegistrationType(e.target.value); setCurrentPage(1); }}>
+          <option value="">Все регистрации</option><option value="free">Бесплатные</option><option value="donation">С пожертвованием</option><option value="unknown">Условия не зафиксированы</option>
+        </select></label>
+        <label className="label">Пожертвование<select className="input" aria-label="Статус пожертвования" value={donationStatus} onChange={(e) => { setDonationStatus(e.target.value); setCurrentPage(1); }}>
+          <option value="">Все статусы</option><option value="pending">Ожидается</option><option value="paid">Получено</option><option value="failed">Не поступило</option><option value="review">Уточняется</option><option value="refunded">Возвращено</option><option value="partially_refunded">Частичный возврат</option>
+        </select></label>
+      </div>
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-xl font-bold flex items-baseline gap-2">
           Участники <span className="text-sm font-normal" style={{ color: "var(--text-muted)" }}>
@@ -271,7 +297,7 @@ export default function ParticipantsList() {
         </div>
       </div>
 
-      {creating && <ParticipantCreate key={eventId} eventId={eventId} formFields={form.fields}
+      {creating && <ParticipantCreate key={eventId} eventId={eventId} formFields={form.fields} event={event}
         onClose={() => setCreating(false)} onCreated={(participant) => {
           setParticipants((current) => [...current, participant]);
           setCurrentPage(Math.ceil((participants.length + 1) / PAGE_SIZE));
@@ -331,3 +357,7 @@ function renderAnswer(v) {
   if (Array.isArray(v)) return v.join(", ");
   return String(v);
 }
+
+function amountFor(p) { return p.donation?.amount ?? p.donation_amount ?? null; }
+function typeFor(p) { const amount = amountFor(p); return amount == null ? "unknown" : Number(amount) === 0 ? "free" : "donation"; }
+function registrationLabel(p) { return { free: "Бесплатная", donation: "С пожертвованием", unknown: "Условия не зафиксированы" }[typeFor(p)]; }

@@ -159,13 +159,14 @@ export default function ParticipantDetail() {
         {participant.donation && <div className="surface p-4 space-y-2" data-testid="participant-donation">
           <div className="text-xs" style={{ color: "var(--text-muted)" }}>Пожертвование</div>
           <div className="text-sm font-semibold">{participant.donation.label}</div>
-          <div className="text-sm">Сумма пожертвования: {participant.donation.amount} ₽</div>
+          <div className="text-sm">Сумма пожертвования: {participant.donation.amount == null ? "—" : `${participant.donation.amount} ₽`}</div>
+          {participant.donation_basis?.question_title && <div className="text-sm">Основание: {participant.donation_basis.question_title} — {participant.donation_basis.option}</div>}
           {participant.donation.paid_amount != null && <div className="text-sm">Получено: {participant.donation.paid_amount} ₽</div>}
           {participant.donation.paid_at && <div className="text-sm">Дата поступления: {new Date(participant.donation.paid_at).toLocaleString("ru-RU")}</div>}
           {participant.donation.last_checked_at && <div className="text-xs">Последняя сверка: {new Date(participant.donation.last_checked_at).toLocaleString("ru-RU")}</div>}
-          <a className="link text-sm" href={participant.donation.donation_url} target="_blank" rel="noopener noreferrer">Ссылка для пожертвования</a>
+          {participant.donation.donation_url && <a className="link text-sm" href={participant.donation.donation_url} target="_blank" rel="noopener noreferrer">Ссылка для пожертвования</a>}
           {donationError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{donationError}</p>}
-          <button className="btn btn-ghost" disabled={checkingDonation} onClick={async () => {
+          {participant.donation.donation_url && <button className="btn btn-ghost" disabled={checkingDonation} onClick={async () => {
             setCheckingDonation(true); setDonationError("");
             try {
               const response = await api.checkParticipantDonation(eventId, id);
@@ -174,7 +175,7 @@ export default function ParticipantDetail() {
               else if (response.donation?.last_error) setDonationError("Не удалось подтвердить актуальное поступление. Показан последний сохранённый статус.");
             } catch (err) { setDonationError(err.message_ru || "Не удалось проверить поступление."); }
             finally { setCheckingDonation(false); }
-          }}>{checkingDonation ? "Проверяем…" : "Проверить поступление"}</button>
+          }}>{checkingDonation ? "Проверяем…" : "Проверить поступление"}</button>}
         </div>}
       </div>
 
