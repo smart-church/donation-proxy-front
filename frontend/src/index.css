@@ -361,3 +361,19 @@ body {
   .public-form-header h1 { font-size: 22px; }
   .public-submit-row { padding-top: 16px; }
 }
+
+/* Donation waiting pages stay white regardless of the organiser's theme. */
+.public-white {
+  --bg: #fff;
+  --bg-elev: #fff;
+  --bg-elev-2: #f5f5f5;
+  --text: #17251e;
+  --text-dim: #5b6470;
+  --text-muted: #5b6470;
+  --border: #e5e7eb;
+  --brand: #00a86b;
+  --brand-strong: #00c37b;
+  --danger: #b91c1c;
+  color: var(--text);
+  color-scheme: light;
+}

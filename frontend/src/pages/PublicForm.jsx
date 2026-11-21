@@ -7,7 +7,7 @@ import * as api from "../mock/api";
 import PublicFileAnswer from "../components/PublicFileAnswer";
 import SafeHtml from "../components/SafeHtml";
 import churchLogo from "../assets/church-logo.svg";
-import { newSubmissionKey, redirectToNspk } from "../lib/donationNavigation";
+import { newSubmissionKey } from "../lib/donationNavigation";
 
 // Public form page — no auth
 export function PublicForm() {
@@ -91,10 +91,6 @@ export function PublicForm() {
       const token = form.fields.some((f) => f.type === "file") ? await getSession() : undefined;
       if (!submissionKey.current) submissionKey.current = newSubmissionKey();
       const result = await api.submitParticipant(eventId, data, form.fields, customValues, token, submissionKey.current);
-      if (result?.payment_url) {
-        redirectToNspk(result.payment_url);
-        return;
-      }
       if (result?.donation_url) {
         navigate(result.donation_url);
         return;
@@ -361,10 +357,10 @@ function PublicResult({ success = false }) {
   );
 }
 
-export function PublicShell({ title, children, prominentTitle = false, cardLayout = false, headerContent, hint = "Заполните все обязательные поля" }) {
+export function PublicShell({ title, children, white = false, prominentTitle = false, cardLayout = false, headerContent, hint = "Заполните все обязательные поля" }) {
   return (
-    <div className={`min-h-screen px-4 py-10 ${cardLayout ? "public-card-form" : "grain"}`} style={{ background: "var(--bg)" }}>
-      {!cardLayout && <div
+    <div className={`min-h-screen px-4 py-10 ${white ? "public-white" : cardLayout ? "public-card-form" : "grain"}`} style={{ background: "var(--bg)" }}>
+      {!cardLayout && !white && <div
         aria-hidden
         className="fixed inset-0 pointer-events-none"
         style={{

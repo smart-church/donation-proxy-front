@@ -1,9 +1,18 @@
-export function redirectToNspk(value) {
+export function isPhone() {
+  if (typeof navigator.userAgentData?.mobile === "boolean") return navigator.userAgentData.mobile;
+  return /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent);
+}
+
+export function nspkUrl(value) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.hostname !== "qr.nspk.ru" || url.username || url.password || (url.port && url.port !== "443")) {
     throw new Error("Некорректная ссылка для пожертвования.");
   }
-  window.location.assign(url.href);
+  return url.href;
+}
+
+export function redirectToNspk(value) {
+  window.location.assign(nspkUrl(value));
 }
 
 export function newSubmissionKey() {

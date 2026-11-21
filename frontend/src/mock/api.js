@@ -235,7 +235,9 @@ export async function submitParticipant(eventId, answers, formFields, customValu
 }
 
 export async function getDonation(regId, resultOnly = false) {
-  return client.get(`/api/v1/public/donations/${encodeURIComponent(regId)}${resultOnly ? "/result" : ""}`).then(result);
+  const donation = await client.get(`/api/v1/public/donations/${encodeURIComponent(regId)}${resultOnly ? "/result" : ""}`).then(result);
+  if (donation.qr_image_url) donation.qr_image_url = `${(process.env.REACT_APP_API_URL || "").replace(/\/$/, "")}${donation.qr_image_url}`;
+  return donation;
 }
 export async function checkParticipantDonation(eventId, participantId) {
   return client.post(`/api/v1/events/${eventId}/participants/${participantId}/donation/check`).then(result);

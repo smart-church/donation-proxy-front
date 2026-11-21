@@ -2,55 +2,76 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import * as api from "../mock/api";
 import { PublicShell } from "./PublicForm";
-import { redirectToNspk } from "../lib/donationNavigation";
+import { isPhone, nspkUrl, redirectToNspk } from "../lib/donationNavigation";
 
 export default function Donation({ resultOnly = false }) {
   const { regId } = useParams();
   const navigate = useNavigate();
   const [result, setResult] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let alive = true, timer;
-    const load = async (poll = false, count = 0) => {
+    const load = async (poll = false) => {
       setBusy(true);
+      let keepPolling = true;
       try {
+        // Only the initial checkout may prepare a payment. Polls read the database.
         const response = await api.getDonation(regId, resultOnly || poll);
         if (!alive) return;
-        setError("");
+        if (response.payment_url) response.payment_url = nspkUrl(response.payment_url);
+        setError(false);
         setResult(response);
-        if (response.success_url) { navigate(response.success_url, { replace: true }); return; }
-        if (!resultOnly && response.payment_url) { redirectToNspk(response.payment_url); return; }
-        if ((response.status === "creating" || (resultOnly && response.status === "pending" && !response.code)) && count < 10) {
-          timer = setTimeout(() => load(true, count + 1), 6000);
+        if (response.success_url) {
+          keepPolling = false;
+          navigate(response.success_url, { replace: true });
+          return;
         }
-      } catch (err) {
-        if (alive) setError(err.message_ru || "Не удалось проверить поступление. Попробуйте позже.");
+        if (!resultOnly && response.payment_url && isPhone()) {
+          keepPolling = false;
+          redirectToNspk(response.payment_url);
+          return;
+        }
+        keepPolling = !["failed", "refunded", "partially_refunded", "not_required"].includes(response.status);
+      } catch {
+        if (alive) setError(true);
       } finally {
-        if (alive) setBusy(false);
+        if (alive) {
+          setBusy(false);
+          if (keepPolling) timer = setTimeout(() => load(true), 5000);
+        }
       }
     };
     load();
     return () => { alive = false; clearTimeout(timer); };
-  }, [regId, resultOnly, navigate, revision]);
+  }, [regId, resultOnly, navigate]);
 
   const uncertain = result?.status === "creation_unknown" || result?.status === "review";
-  return <PublicShell title="Пожертвование" hint="">
-    <h1 className="text-2xl font-bold mb-4">{busy && !result ? "Проверяем поступление…" : "Пожертвование"}</h1>
-    {error && <p role="alert" className="mb-4" style={{ color: "var(--danger)" }}>{error}</p>}
-    {result && <div className="space-y-4 mb-5">
-      <p>{uncertain ? "Поступление уточняется. Не совершайте повторное пожертвование, пока проверка не завершится." :
-        result.status === "creating" ? "Готовим ссылку для пожертвования…" :
-        result.status === "not_required" ? "Для этой регистрации пожертвование не предусмотрено." :
-        result.status === "refunded" ? "Пожертвование возвращено." :
-        result.status === "partially_refunded" ? "Пожертвование частично возвращено." :
-        "Поступление пожертвования пока не подтверждено."}</p>
+  const qrReady = !resultOnly && result?.status === "pending" && result?.payment_url && result?.qr_image_url;
+  const message = result?.status === "creating" ? "Готовим ссылку для пожертвования…" :
+    result?.status === "not_required" ? "Для этой регистрации пожертвование не предусмотрено." :
+    result?.status === "refunded" ? "Пожертвование возвращено." :
+    result?.status === "partially_refunded" ? "Пожертвование частично возвращено." :
+    result?.code === "QR_EXPIRED" ? "Срок действия QR-кода истёк." : "";
+  const canContinue = result && !resultOnly && !uncertain && !qrReady &&
+    !["creating", "paid", "not_required", "refunded", "partially_refunded"].includes(result.status);
+  const recoveryUrl = new URL(`/donation-link/${encodeURIComponent(regId)}`, window.location.origin).href;
+  return <PublicShell title="Пожертвование" prominentTitle hint="" white>
+    {busy && !result && <p>Проверяем поступление…</p>}
+    {result && <div className="space-y-4 mb-5" aria-live="polite">
+      {message && <p>{message}</p>}
       {result.code === "VTB_NOT_CONFIGURED" && <p>Возможность совершить пожертвование пока не настроена. Попробуйте позже.</p>}
+      {qrReady && <div className="space-y-4 text-center">
+        <p>Отсканируйте QR-код камерой телефона или в приложении банка.</p>
+        <img src={result.qr_image_url} alt="QR-код для пожертвования через СБП" width="280" height="280"
+          className="mx-auto" style={{ background: "white", maxWidth: "100%" }} />
+        <p>После подтверждения пожертвования страница откроется автоматически.</p>
+      </div>}
     </div>}
-    <button className="btn btn-primary" disabled={busy} onClick={() => setRevision((n) => n + 1)}>
-      {busy ? "Проверяем…" : resultOnly || uncertain ? "Проверить поступление" : "Продолжить пожертвование"}
-    </button>
+    {(error || uncertain || canContinue) && <div className="space-y-3" role={error ? "alert" : undefined} aria-live="polite">
+      <p>Сейчас не можем завершить Вашу регистрацию. Сохраните ссылку для завершения регистрации. Перейдите по ней через некоторое время.</p>
+      <a href={recoveryUrl} className="break-all underline" style={{ color: "var(--brand)" }}>{recoveryUrl}</a>
+    </div>}
   </PublicShell>;
 }

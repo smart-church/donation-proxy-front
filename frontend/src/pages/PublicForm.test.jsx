@@ -102,12 +102,12 @@ test('agreement starts unchecked and must be explicitly confirmed before submiss
     { 1: 'participant@example.com', 4: 'Подтверждаю' }, formFields, {}, undefined, expect.any(String));
 });
 
-test('positive donation response redirects straight to NSPK', async () => {
+test('positive donation response opens internal donation page even when NSPK URL is ready', async () => {
   api.getPublicForm.mockResolvedValue({ event: { name: 'Event', registration_open: true }, fields: [fields[0]] });
-  api.submitParticipant.mockResolvedValue({ payment_url: 'https://qr.nspk.ru/QR123' });
+  api.submitParticipant.mockResolvedValue({ payment_url: 'https://qr.nspk.ru/QR123', donation_url: '/donation-link/registration-id' });
   await mount(); await email('participant@example.com'); await submit();
-  expect(require('../lib/donationNavigation').redirectToNspk).toHaveBeenCalledWith('https://qr.nspk.ru/QR123');
-  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(require('../lib/donationNavigation').redirectToNspk).not.toHaveBeenCalled();
+  expect(mockNavigate).toHaveBeenCalledWith('/donation-link/registration-id');
 });
 
 test('saved registration with unavailable bank navigates to the personal recovery link', async () => {
