@@ -41,3 +41,25 @@ test("public form shows materials for both filler and regular question", async (
   await act(async () => root.render(<PublicForm />));
   expect(container.querySelectorAll('a[href="/resources/2"]')).toHaveLength(2);
 });
+
+test("personal data selection is autosaved with the question", async () => {
+  api.getForm.mockResolvedValue({ fields: [{ ...field, type: "text", title: "Город", is_personal_data: false }] });
+  await act(async () => root.render(<FormEdit />));
+  const checkbox = container.querySelector('[data-testid="field-personal-data-1"]');
+  expect(checkbox.getAttribute("aria-checked")).toBe("false");
+  await act(async () => Simulate.click(checkbox));
+  expect(checkbox.getAttribute("aria-checked")).toBe("true");
+  await act(async () => jest.advanceTimersByTime(701));
+  expect(api.patchField).toHaveBeenCalledWith("1", 1, expect.objectContaining({ is_personal_data: true }), expect.anything());
+});
+
+test("personal data selection is locked after registration starts", async () => {
+  api.getForm.mockResolvedValue({ registration_started: true, fields: [{ ...field, type: "text", is_personal_data: true }] });
+  await act(async () => root.render(<FormEdit />));
+  expect(container.querySelector('[data-testid="field-personal-data-1"]').disabled).toBe(true);
+});
+
+test("filler cannot be selected as personal data", async () => {
+  await act(async () => root.render(<FormEdit />));
+  expect(container.querySelector('[data-testid="field-personal-data-1"]')).toBeNull();
+});

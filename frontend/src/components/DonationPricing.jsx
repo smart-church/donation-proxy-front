@@ -49,6 +49,6 @@ export default function DonationPricing({ event, fields, disabled, errors, onCha
       {!questions.length && <p className="text-sm">Добавьте в анкету обязательный вопрос с одним вариантом ответа.</p>}
     </>}
     {(errors.donation_rule || errors.donation_mode) && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{errors.donation_rule || errors.donation_mode}</p>}
-    <p className="text-xs" style={{ color: "var(--text-muted)" }}>0 ₽ — бесплатная регистрация. Изменения действуют для новых регистраций. Суммы существующих участников сохраняются.</p>
+    <p className="text-xs" style={{ color: "var(--text-muted)" }}>0 ₽ — не требует пожертвований. Изменения действуют для новых регистраций. Суммы существующих участников сохраняются.</p>
   </div>;
 }

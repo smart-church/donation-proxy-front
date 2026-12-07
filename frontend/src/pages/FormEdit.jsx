@@ -216,7 +216,7 @@ function FieldEditor({ agreementDocumentDisabled, eventId, onUploadBusy, onResou
               <Settings size={12} /> Настройки
             </div>
             {error && <button className="btn btn-ghost" disabled={disabled || structureDisabled} onClick={onRetry}>Повторить сохранение</button>}
-            {isAgreement ? <p className="text-sm">Обязательное системное поле. Текст в анкете, подтверждение и ссылка на документ изменяются автоматически и недоступны для редактирования. Текст согласия можно отредактировать во вкладке "Параметры"</p> : <FieldSettings eventId={eventId} field={field} onPatch={onPatch} isProtected={isProtected} disabled={disabled} error={error} getAvailableFieldTypes={getAvailableFieldTypes} />}
+            {isAgreement ? <p className="text-sm">Обязательное системное поле. Текст в анкете, подтверждение и ссылка на документ изменяются автоматически и недоступны для редактирования. В документ включаются названия вопросов, отмеченных как персональные данные. Остальной текст формируется автоматически.</p> : <FieldSettings eventId={eventId} field={field} onPatch={onPatch} isProtected={isProtected} disabled={disabled} error={error} getAvailableFieldTypes={getAvailableFieldTypes} />}
             {!isAgreement && <FormResources eventId={eventId} resources={field.resources || []} onChange={onResourcesChange} onBusyChange={onUploadBusy} disabled={disabled} />}
           </div>
         </div>
@@ -390,20 +390,33 @@ function FieldSettings({ eventId, field, onPatch, isProtected, disabled, error, 
       )}
 
       {field.type !== "filler" && (
-        <div className="flex items-center justify-between pt-2 border-t" style={{ borderColor: "var(--border)" }}>
-          <span className="text-sm" style={{ color: "var(--text-dim)" }}>Обязательное поле</span>
-          <Toggle checked={!!field.required} onChange={(v) => onPatch({ required: v })} disabled={disabled} />
+        <div className="space-y-3 pt-2 border-t" style={{ borderColor: "var(--border)" }}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm" style={{ color: "var(--text-dim)" }}>Обязательное поле</span>
+            <Toggle checked={!!field.required} onChange={(v) => onPatch({ required: v })} disabled={isProtected || disabled} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm" style={{ color: "var(--text-dim)" }}>Включить в перечень персональных данных в согласии</span>
+            <Toggle data-testid={`field-personal-data-${field.id}`}
+              aria-label="Включить в перечень персональных данных в согласии"
+              checked={!!field.is_personal_data} disabled={disabled}
+              onChange={(value) => onPatch({ is_personal_data: value })} />
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function Toggle({ checked, onChange, disabled }) {
+function Toggle({ checked, onChange, disabled, ...props }) {
   return (
     <button
+      {...props}
+      type="button"
+      role="switch"
+      aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="relative w-11 h-6 rounded-full transition-colors"
+      className="relative w-11 h-6 shrink-0 rounded-full transition-colors"
       style={{ background: checked ? "var(--brand)" : "var(--bg-elev-2)", border: `1px solid var(--border)`, opacity: disabled ? 0.5 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
       disabled={disabled}
     >
@@ -414,12 +427,6 @@ function Toggle({ checked, onChange, disabled }) {
           background: checked ? "#04120b" : "var(--text-muted)",
         }}
       />
-      <span
-        className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold"
-        style={{ color: "#04120b", opacity: checked ? 1 : 0 }}
-      >
-        Да
-      </span>
     </button>
   );
 }

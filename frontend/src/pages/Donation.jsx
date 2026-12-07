@@ -66,7 +66,7 @@ export default function Donation({ resultOnly = false }) {
         <p>Отсканируйте QR-код камерой телефона или в приложении банка.</p>
         <img src={result.qr_image_url} alt="QR-код для пожертвования через СБП" width="280" height="280"
           className="mx-auto" style={{ background: "white", maxWidth: "100%" }} />
-        <p>После подтверждения пожертвования страница откроется автоматически.</p>
+        <p>После совершения пожертвования системе потребуется несколько минут, чтобы получить подтверждение от банка. Страница обновится автоматически после получения подтверждения, либо вы можете обновить ее самостоятельно.</p>
       </div>}
     </div>}
     {(error || uncertain || canContinue) && <div className="space-y-3" role={error ? "alert" : undefined} aria-live="polite">

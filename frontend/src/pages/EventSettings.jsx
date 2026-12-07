@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ReactQuill from "react-quill";
-import { Save, Trash2, AlertTriangle, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
+import { Trash2, AlertTriangle, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
 import * as api from "../mock/api";
 import { useApp } from "../components/AppContext";
 import Modal from "../components/Modal";
@@ -51,9 +51,13 @@ export default function EventSettings() {
   const [now, setNow] = useState(() => Date.now());
   const [templates, setTemplates] = useState([]);
   const [fields, setFields] = useState([]);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("idle");
+  const [changingRegistration, setChangingRegistration] = useState(false);
+  const [changeVersion, setChangeVersion] = useState(0);
+  const persistence = useRef(null);
   const [approving, setApproving] = useState(false);
   const [disapproving, setDisapproving] = useState(false);
+  const [showApprovalHint, setShowApprovalHint] = useState(false);
   const [errors, setErrors] = useState({});
   const [openDelete, setOpenDelete] = useState(false);
   const [confirmName, setConfirmName] = useState("");
@@ -66,14 +70,27 @@ export default function EventSettings() {
   }, []);
 
   useEffect(() => {
+    const context = { alive: true, revision: 0, savedRevision: 0, queue: Promise.resolve() };
+    persistence.current = context;
+    setEv(null);
+    setSaveStatus("idle");
     (async () => {
       const [e, t, form] = await Promise.all([api.getEvent(eventId), api.listTemplates(eventId), api.getForm(eventId)]);
+      if (!context.alive) return;
       setFields(form.fields);
       setEv(e);
       setDateInputs(dateInputsFor(e));
       setTemplates(t);
     })();
+    return () => { context.alive = false; };
   }, [eventId]);
+
+  useEffect(() => {
+    const context = persistence.current;
+    if (!ev || !context?.alive || !context.revision || context.savedRevision === context.revision) return;
+    const timer = setTimeout(() => save(ev, dateInputs, context.revision), 700);
+    return () => clearTimeout(timer);
+  }, [ev, dateInputs, fields, changeVersion, eventId]);
 
   if (!ev) return <div className="surface p-12 text-center"><span className="spinner" /></div>;
 
@@ -82,7 +99,10 @@ export default function EventSettings() {
     (!ev.registration_ends_at || new Date(ev.registration_ends_at).getTime() > now);
 
   const patch = (obj) => {
-    setEv({ ...ev, ...obj });
+    setEv((current) => ({ ...current, ...obj }));
+    persistence.current.revision += 1;
+    setChangeVersion((version) => version + 1);
+    setSaveStatus("pending");
     setErrors((current) => {
       const next = { ...current };
       if (Object.prototype.hasOwnProperty.call(obj, "name")) delete next.title;
@@ -100,14 +120,14 @@ export default function EventSettings() {
         }
       }
       if (Object.prototype.hasOwnProperty.call(obj, "participant_data_delete_at")) delete next.participant_data_delete_at;
-      if (Object.prototype.hasOwnProperty.call(obj, "agreement_text")) delete next.agreement_text;
       delete next.general;
       return next;
     });
   };
   const publicFormUrl = `${window.location.origin}/form/${eventId}`;
 
-  const save = async () => {
+  async function save(ev, dateInputs, revision) {
+    const context = persistence.current;
     const validationErrors = {};
     if (!ev.name.trim()) validationErrors.title = "Введите название мероприятия.";
     if (ev.auto_mail_enabled && !ev.success_template_id) {
@@ -137,37 +157,66 @@ export default function EventSettings() {
     }
     if (Object.keys(validationErrors).length) {
       setErrors(validationErrors);
+      setSaveStatus("invalid");
       return;
     }
 
-    setSaving(true);
-    setErrors({});
-    try {
-      await api.updateEvent(eventId, { ...ev, ...schedule });
-      const saved = await api.getEvent(eventId);
-      setEv(saved);
-      setDateInputs(dateInputsFor(saved));
-      notify("Параметры сохранены", "success");
-    } catch (err) {
-      const fieldErrors = err.field_errors || {};
-      setErrors({
-        donation_amount: fieldErrors.donation_amount,
-        donation_rule: fieldErrors.donation_rule,
-        donation_mode: fieldErrors.donation_mode,
-        participant_data_delete_at: fieldErrors.participant_data_delete_at,
-        registration_starts_at: fieldErrors.registration_starts_at,
-        registration_ends_at: fieldErrors.registration_ends_at,
-        agreement_text: fieldErrors.agreement_text,
-        auto_mail_rule: fieldErrors.auto_mail_rule,
-        title: fieldErrors.title || fieldErrors.name,
-        success_form_template: fieldErrors.success_form_template,
-        general: fieldErrors.agreement_text || fieldErrors.participant_data_delete_at || fieldErrors.registration_starts_at || fieldErrors.registration_ends_at || fieldErrors.auto_mail_rule || fieldErrors.title || fieldErrors.name || fieldErrors.success_form_template
-          ? ""
-          : err.message_ru,
-      });
-    } finally {
-      setSaving(false);
-    }
+    const { registration_open, ...settings } = ev;
+    const operation = context.queue.then(async () => {
+      if (!context.alive || context.revision !== revision || context.savedRevision === revision) return;
+      setSaveStatus("saving");
+      setErrors({});
+      try {
+        await api.updateEvent(eventId, { ...settings, ...schedule });
+        if (!context.alive) return;
+        context.savedRevision = revision;
+        if (context.revision === revision) setSaveStatus("saved");
+      } catch (err) {
+        if (!context.alive || context.revision !== revision) return;
+        setSaveStatus("error");
+        const fieldErrors = err.field_errors || {};
+        setErrors({
+          donation_amount: fieldErrors.donation_amount,
+          donation_rule: fieldErrors.donation_rule,
+          donation_mode: fieldErrors.donation_mode,
+          participant_data_delete_at: fieldErrors.participant_data_delete_at,
+          registration_starts_at: fieldErrors.registration_starts_at,
+          registration_ends_at: fieldErrors.registration_ends_at,
+          auto_mail_rule: fieldErrors.auto_mail_rule,
+          title: fieldErrors.title || fieldErrors.name,
+          success_form_template: fieldErrors.success_form_template,
+          general: fieldErrors.participant_data_delete_at || fieldErrors.registration_starts_at || fieldErrors.registration_ends_at || fieldErrors.auto_mail_rule || fieldErrors.title || fieldErrors.name || fieldErrors.success_form_template
+            ? ""
+            : err.message_ru,
+        });
+      }
+    });
+    context.queue = operation.catch(() => {});
+    await operation;
+  }
+
+  const changeRegistration = async () => {
+    if (!ev.is_approved || changingRegistration) return;
+    const context = persistence.current;
+    const open = !registrationOpen;
+    setChangingRegistration(true);
+    const operation = context.queue.then(async () => {
+      if (!context.alive) return;
+      try {
+        await api.updateEvent(eventId, { registration_open: open });
+        const saved = await api.getEvent(eventId);
+        if (!context.alive) return;
+        setEv((current) => ({ ...current, registration_open: saved.registration_open,
+          registration_started: saved.registration_started }));
+        notify(saved.registration_open ? "Регистрация открыта" : "Регистрация закрыта", "success");
+      } catch (error) {
+        if (context.alive) notify(error.message_ru || "Не удалось изменить состояние регистрации", "error");
+      } finally {
+        if (context.alive) setChangingRegistration(false);
+      }
+    });
+    context.queue = operation.catch(() => {});
+    await operation;
   };
 
   const del = async () => {
@@ -182,7 +231,7 @@ export default function EventSettings() {
     setErrors({});
     try {
       await api.approveEvent(eventId);
-      setEv({ ...ev, is_approved: true });
+      setEv((current) => ({ ...current, is_approved: true }));
       notify("Мероприятие одобрено", "success");
     } catch (err) {
       setErrors({ general: err.message_ru });
@@ -196,7 +245,7 @@ export default function EventSettings() {
     setErrors({});
     try {
       await api.disapproveEvent(eventId);
-      setEv({ ...ev, is_approved: false, registration_open: false });
+      setEv((current) => ({ ...current, is_approved: false, registration_open: false }));
       notify("Одобрение мероприятия отозвано", "success");
     } catch (err) {
       setErrors({ general: err.message_ru });
@@ -235,9 +284,14 @@ export default function EventSettings() {
               Отозвать одобрение
             </button>
           )}
-          <button data-testid="event-settings-save" className="btn btn-primary" disabled={saving} onClick={save}>
-            {saving ? <span className="spinner" /> : <Save size={14} />} Сохранить
-          </button>
+          <span role="status" className="text-sm" style={{ color: saveStatus === "error" || saveStatus === "invalid" ? "var(--danger)" : "var(--text-muted)" }}>
+            {{ idle: "", pending: "Ожидает сохранения…", saving: "Сохраняем…", saved: "Изменения сохранены", invalid: "Проверьте параметры", error: "Не удалось сохранить изменения" }[saveStatus]}
+          </span>
+          {saveStatus === "error" && <button type="button" className="btn btn-ghost" onClick={() => {
+            persistence.current.revision += 1;
+            setChangeVersion((version) => version + 1);
+            setSaveStatus("pending");
+          }}>Повторить</button>}
         </div>
       </div>
 
@@ -287,20 +341,37 @@ export default function EventSettings() {
           {errors.title && <div className="text-xs mt-1" role="alert" style={{ color: "var(--danger)" }}>{errors.title}</div>}
         </div>
         <div className="grid md:grid-cols-2 gap-4">
-          <label className="flex items-center justify-between surface-soft px-4 py-3 cursor-pointer">
-            <div>
-              <div className="text-sm font-semibold">Регистрация открыта</div>
-              <div className="text-xs" style={{ color: "var(--text-muted)" }}>Пользователи смогут отправлять анкеты</div>
+          <div className="surface-soft px-4 py-3 space-y-2">
+            <div
+              className="relative inline-block"
+              data-testid="event-reg-control"
+              tabIndex={!ev.is_approved ? 0 : undefined}
+              aria-describedby={!ev.is_approved && showApprovalHint ? "event-registration-approval-hint" : undefined}
+              onMouseEnter={() => setShowApprovalHint(true)}
+              onMouseLeave={() => setShowApprovalHint(false)}
+              onFocus={() => setShowApprovalHint(true)}
+              onBlur={() => setShowApprovalHint(false)}
+              onClick={() => { if (!ev.is_approved) setShowApprovalHint(true); }}
+            >
+              <button
+                type="button"
+                data-testid="event-reg-open"
+                className={`btn ${registrationOpen ? "btn-outline-danger" : "btn-primary"}`}
+                style={!ev.is_approved ? { pointerEvents: "none" } : undefined}
+                disabled={changingRegistration || !ev.is_approved || (!!ev.registration_ends_at && new Date(ev.registration_ends_at).getTime() <= now)}
+                onClick={changeRegistration}
+              >
+                {changingRegistration && <span className="spinner" />}
+                {registrationOpen ? "Закрыть регистрацию" : "Открыть регистрацию"}
+              </button>
+              {!ev.is_approved && showApprovalHint && <div
+                id="event-registration-approval-hint"
+                role="tooltip"
+                className="absolute left-0 top-full mt-2 z-10 surface p-3 text-sm shadow-soft w-64"
+              >Мероприятие должно быть одобрено администратором.</div>}
             </div>
-            <input
-              type="checkbox"
-              disabled={!!ev.registration_ends_at && new Date(ev.registration_ends_at).getTime() <= now}
-              checked={!!registrationOpen}
-              onChange={(e) => patch({ registration_open: e.target.checked })}
-              data-testid="event-reg-open"
-              className="w-4 h-4 accent-[color:var(--brand)]"
-            />
-          </label>
+            <div className="text-xs" style={{ color: "var(--text-muted)" }}>Изменение применяется сразу.</div>
+          </div>
           <label className="flex items-center justify-between surface-soft px-4 py-3 cursor-pointer">
             <div>
               <div className="text-sm font-semibold">Автоматические письма</div>
@@ -384,34 +455,12 @@ export default function EventSettings() {
 
       <section className="surface p-6 mb-6 space-y-5" aria-labelledby="donation-settings-title">
         <h3 id="donation-settings-title" className="text-sm font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Пожертвования</h3>
-        <DonationPricing event={ev} fields={fields} disabled={saving} errors={errors} onChange={patch} />
+        <DonationPricing event={ev} fields={fields} errors={errors} onChange={patch} />
       </section>
 
       <AutoMailRule rule={ev.auto_mail_rule} fields={fields} templates={templates}
-        disabled={saving || !ev.auto_mail_enabled} error={errors.auto_mail_rule}
+        disabled={!ev.auto_mail_enabled} error={errors.auto_mail_rule}
         onChange={(rule) => patch({ auto_mail_rule: rule })} />
-
-      <div className="surface p-6 mb-6 space-y-5">
-        <div>
-          <label className="label" htmlFor="event-agreement-text">Текст согласия на обработку персональных данных</label>
-          <textarea
-            id="event-agreement-text"
-            data-testid="event-agreement-text"
-            className={`input ${errors.agreement_text ? "error" : ""}`}
-            rows={10}
-            maxLength={50000}
-            value={ev.agreement_text || ""}
-            onChange={(e) => patch({ agreement_text: e.target.value })}
-            aria-describedby="event-agreement-text-help"
-            aria-invalid={!!errors.agreement_text}
-          />
-          <p id="event-agreement-text-help" className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-            Этот текст заменит автоматически сформированное согласие в PDF после сохранения.
-            Если оставить поле пустым, используется автоматический текст.
-          </p>
-          {errors.agreement_text && <div className="text-xs mt-1" role="alert" style={{ color: "var(--danger)" }}>{errors.agreement_text}</div>}
-        </div>
-      </div>
 
       <div className="surface p-6 mb-6 space-y-5">
         <h3 className="text-sm font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Тексты страниц</h3>
