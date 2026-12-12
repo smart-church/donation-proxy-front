@@ -6,7 +6,7 @@ import { Check, AlertTriangle } from "lucide-react";
 import * as api from "../mock/api";
 import PublicFileAnswer from "../components/PublicFileAnswer";
 import SafeHtml from "../components/SafeHtml";
-import churchLogo from "../assets/church-logo.svg";
+import churchLogo from "../assets/church-logo.png";
 import { newSubmissionKey } from "../lib/donationNavigation";
 
 // Public form page — no auth
@@ -370,13 +370,11 @@ export function PublicShell({ title, children, white = false, prominentTitle = f
       />}
       <div className="max-w-2xl mx-auto relative z-10">
         <div className="flex items-center gap-3 mb-6" data-testid="public-brand">
-          <div className="w-14 h-14 rounded-lg grid place-items-center shrink-0" style={{ background: "#0b0f14" }}>
-            <img
-              src={churchLogo}
-              alt=""
-              className="w-12 h-12"
-            />
-          </div>
+          <img
+            src={churchLogo}
+            alt=""
+            className="w-20 h-20 shrink-0 object-contain mix-blend-multiply"
+          />
           <div className="font-extrabold text-xl leading-tight">
             Московская Церковь Христа
           </div>
@@ -395,6 +393,11 @@ export function PublicShell({ title, children, white = false, prominentTitle = f
           </div>
           {children}
         </div>
+        <footer className="mt-8 text-center text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+          <p>РЕЛИГИОЗНАЯ ОРГАНИЗАЦИЯ ЕВАНГЕЛЬСКИХ ХРИСТИАН</p>
+          <p>"МОСКОВСКАЯ ЦЕРКОВЬ ХРИСТА"</p>
+          <p>ОГРН: 1027700504556 ИНН: 7726081027</p>
+        </footer>
       </div>
     </div>
   );
