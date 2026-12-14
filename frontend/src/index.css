@@ -362,7 +362,7 @@ body {
   .public-submit-row { padding-top: 16px; }
 }
 
-/* Donation waiting pages stay white regardless of the organiser's theme. */
+/* Public donation and registration pages stay light in every app theme. */
 .public-white {
   --bg: #fff;
   --bg-elev: #fff;

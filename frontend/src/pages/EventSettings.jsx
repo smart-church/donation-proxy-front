@@ -53,6 +53,7 @@ export default function EventSettings() {
   const [fields, setFields] = useState([]);
   const [saveStatus, setSaveStatus] = useState("idle");
   const [changingRegistration, setChangingRegistration] = useState(false);
+  const [downloadingAct, setDownloadingAct] = useState(false);
   const [changeVersion, setChangeVersion] = useState(0);
   const persistence = useRef(null);
   const [approving, setApproving] = useState(false);
@@ -415,6 +416,18 @@ export default function EventSettings() {
                 </div>
               </div>
               {errors[key] && <div className="text-xs mt-1" role="alert" style={{ color: "var(--danger)" }}>{errors[key]}</div>}
+              {key === 'participant_data_delete_at' && <button
+                type="button" className="btn btn-ghost mt-2" disabled={downloadingAct}
+                onClick={async () => {
+                  setDownloadingAct(true);
+                  try { await api.downloadDestructionAct(eventId); }
+                  catch (error) { notify(error.message_ru || 'Не удалось скачать акт.', 'error'); }
+                  finally { setDownloadingAct(false); }
+                }}
+              >{downloadingAct ? 'Скачивание…' : 'Скачать акт об уничтожении данных (Word)'}</button>}
+              {key === 'participant_data_delete_at' && <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                До очистки скачивается проект для проверки комиссией. После очистки имена и количество удалённых участников восстановить нельзя.
+              </p>}
             </div>
           ))}
         </div>

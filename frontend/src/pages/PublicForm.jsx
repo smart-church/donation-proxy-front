@@ -46,19 +46,19 @@ export function PublicForm() {
 
   if (error && !ev) {
     return (
-      <PublicShell title="Анкета недоступна">
+      <PublicShell title="Анкета недоступна" white>
         <div role="alert" className="text-base" style={{ color: "var(--danger)" }}>{error}</div>
       </PublicShell>
     );
   }
 
   if (!ev) {
-    return <div className="min-h-screen grid place-items-center text-base" style={{ color: "var(--text-muted)" }}>Загрузка…</div>;
+    return <div className="public-white min-h-screen grid place-items-center text-base" style={{ color: "var(--text-muted)", background: "var(--bg)" }}>Загрузка…</div>;
   }
 
   if (!ev.registration_open) {
     return (
-      <PublicShell title={ev.name} prominentTitle>
+      <PublicShell title={ev.name} prominentTitle white>
         <SafeHtml className="prose prose-base max-w-none" html={ev.closed_registration_description || "<p>Регистрация закрыта.</p>"} />
       </PublicShell>
     );
@@ -114,7 +114,7 @@ export function PublicForm() {
   };
 
   return (
-    <PublicShell title={ev.name} prominentTitle cardLayout headerContent={<>
+    <PublicShell title={ev.name} prominentTitle cardLayout white headerContent={<>
       {ev.description && (
         <SafeHtml className="prose prose-base max-w-none mb-6" html={ev.description} />
       )}
@@ -312,14 +312,14 @@ function PublicResult({ success = false }) {
 
   if (error) {
     return (
-      <PublicShell title="Мероприятие недоступно">
+      <PublicShell title="Мероприятие недоступно" white>
         <div role="alert" className="text-base" style={{ color: "var(--danger)" }}>{error}</div>
       </PublicShell>
     );
   }
 
   if (!ev) {
-    return <div className="min-h-screen grid place-items-center text-base" style={{ color: "var(--text-muted)" }}>Загрузка…</div>;
+    return <div className="public-white min-h-screen grid place-items-center text-base" style={{ color: "var(--text-muted)", background: "var(--bg)" }}>Загрузка…</div>;
   }
 
   const description = success
@@ -329,6 +329,7 @@ function PublicResult({ success = false }) {
   return (
     <PublicShell
       title={ev.name}
+      white
       cardLayout={success} prominentTitle={success} hint={null}
     >
       <div className={success ? "public-question-card public-success-card" : "text-center py-6"}>

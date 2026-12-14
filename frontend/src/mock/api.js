@@ -355,3 +355,13 @@ export async function revokeEventApiToken(eventId, tokenId) {
   await client.delete(`/api/v1/events/${eventId}/api-tokens/${tokenId}`);
   return ok();
 }
+
+export async function downloadDestructionAct(eventId) {
+  const response = await client.get(`/api/v1/events/${eventId}/destruction-act.docx`, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `Акт об уничтожении данных — ${eventId}.docx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
