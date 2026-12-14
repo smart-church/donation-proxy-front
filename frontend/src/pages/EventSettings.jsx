@@ -390,41 +390,43 @@ export default function EventSettings() {
 
         <div className="grid md:grid-cols-2 gap-4">
           {[["registration_starts_at", "Дата начала регистрации"], ["registration_ends_at", "Дата окончания регистрации"], ["participant_data_delete_at", "Дата автоудаления данных участников"]].map(([key, label]) => (
-            <div key={key}>
+            <div key={key} className={key === "participant_data_delete_at" ? "md:col-span-2" : undefined}>
               <label className="label" htmlFor={key}>{label}</label>
-              <div className="relative">
-                <input
-                  id={key}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={16}
-                  aria-invalid={!!errors[key]}
-                  className={`input font-mono ${errors[key] ? "error" : ""}`}
-                  value={dateInputs[key] || ""}
-                  onChange={(e) => {
-                    const input = e.target;
-                    const value = formatDateInput(input, dateInputs[key] || "", e.nativeEvent?.inputType);
-                    setDateInputs((current) => ({ ...current, [key]: value }));
-                    const parsed = parseLocalDateTime(value);
-                    patch({ [key]: parsed === undefined ? ev[key] : parsed });
-                  }}
-                  data-testid={`event-${key}`}
-                />
-                <div aria-hidden="true" className="absolute inset-0 border border-transparent rounded-lg px-3 py-2 text-sm font-mono whitespace-pre pointer-events-none overflow-hidden">
-                  <span style={{ visibility: "hidden" }}>{dateInputs[key] || ""}</span>
-                  <span data-testid={`event-${key}-template`} style={{ color: "var(--text-muted)" }}>{dateTimeTemplate.slice((dateInputs[key] || "").length)}</span>
+              <div className="flex items-start gap-3">
+                <div className={`relative ${key === "participant_data_delete_at" ? "w-52 shrink-0" : "w-full"}`}>
+                  <input
+                    id={key}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={16}
+                    aria-invalid={!!errors[key]}
+                    className={`input font-mono ${errors[key] ? "error" : ""}`}
+                    value={dateInputs[key] || ""}
+                    onChange={(e) => {
+                      const input = e.target;
+                      const value = formatDateInput(input, dateInputs[key] || "", e.nativeEvent?.inputType);
+                      setDateInputs((current) => ({ ...current, [key]: value }));
+                      const parsed = parseLocalDateTime(value);
+                      patch({ [key]: parsed === undefined ? ev[key] : parsed });
+                    }}
+                    data-testid={`event-${key}`}
+                  />
+                  <div aria-hidden="true" className="absolute inset-0 border border-transparent rounded-lg px-3 py-2 text-sm font-mono whitespace-pre pointer-events-none overflow-hidden">
+                    <span style={{ visibility: "hidden" }}>{dateInputs[key] || ""}</span>
+                    <span data-testid={`event-${key}-template`} style={{ color: "var(--text-muted)" }}>{dateTimeTemplate.slice((dateInputs[key] || "").length)}</span>
+                  </div>
                 </div>
+                {key === 'participant_data_delete_at' && <button
+                  type="button" className="btn btn-ghost min-w-0 whitespace-normal" disabled={downloadingAct}
+                  onClick={async () => {
+                    setDownloadingAct(true);
+                    try { await api.downloadDestructionAct(eventId); }
+                    catch (error) { notify(error.message_ru || 'Не удалось скачать акт.', 'error'); }
+                    finally { setDownloadingAct(false); }
+                  }}
+                >{downloadingAct ? 'Скачивание…' : 'Скачать акт об уничтожении данных'}</button>}
               </div>
               {errors[key] && <div className="text-xs mt-1" role="alert" style={{ color: "var(--danger)" }}>{errors[key]}</div>}
-              {key === 'participant_data_delete_at' && <button
-                type="button" className="btn btn-ghost mt-2" disabled={downloadingAct}
-                onClick={async () => {
-                  setDownloadingAct(true);
-                  try { await api.downloadDestructionAct(eventId); }
-                  catch (error) { notify(error.message_ru || 'Не удалось скачать акт.', 'error'); }
-                  finally { setDownloadingAct(false); }
-                }}
-              >{downloadingAct ? 'Скачивание…' : 'Скачать акт об уничтожении данных (Word)'}</button>}
               {key === 'participant_data_delete_at' && <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                 До очистки скачивается проект для проверки комиссией. После очистки имена и количество удалённых участников восстановить нельзя.
               </p>}
