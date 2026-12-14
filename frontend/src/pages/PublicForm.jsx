@@ -398,6 +398,14 @@ export function PublicShell({ title, children, white = false, prominentTitle = f
           <p>РЕЛИГИОЗНАЯ ОРГАНИЗАЦИЯ ЕВАНГЕЛЬСКИХ ХРИСТИАН</p>
           <p>"МОСКОВСКАЯ ЦЕРКОВЬ ХРИСТА"</p>
           <p>ОГРН: 1027700504556 ИНН: 7726081027</p>
+          <nav aria-label="Правовые документы" className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2">
+            <a href="https://mcoc.ru/policy-privacy" target="_blank" rel="noopener noreferrer" className="underline">
+              Политика конфиденциальности
+            </a>
+            <a href="https://mcoc.ru/publichnaja-oferta" target="_blank" rel="noopener noreferrer" className="underline">
+              Договор публичной оферты
+            </a>
+          </nav>
         </footer>
       </div>
     </div>
